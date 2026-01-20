@@ -1,0 +1,42 @@
+apiVersion: v2
+name: tork-governance
+description: AI Governance Platform - Safety layer for AI agents with PII detection, policy enforcement, and compliance logging
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://tork.network
+sources:
+  - https://github.com/torkjacobs/tork-governance
+maintainers:
+  - name: Tork Network
+    email: support@tork.network
+    url: https://tork.network
+keywords:
+  - ai
+  - governance
+  - security
+  - compliance
+  - llm
+  - pii
+  - safety
+  - machine-learning
+  - ai-safety
+  - privacy
+icon: https://tork.network/tork-icon.png
+annotations:
+  artifacthub.io/license: MIT
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://tork.network/docs
+    - name: Support
+      url: https://tork.network/support
+
+dependencies:
+  - name: postgresql
+    version: "13.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: "18.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled

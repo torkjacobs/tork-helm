@@ -1,0 +1,266 @@
+# Default values for tork-governance
+# This is a YAML-formatted file.
+
+replicaCount: 1
+
+image:
+  repository: torknetwork/governance
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  fsGroup: 1000
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+
+service:
+  type: ClusterIP
+  port: 3000
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: tork.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+  #  - secretName: tork-tls
+  #    hosts:
+  #      - tork.local
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Liveness and readiness probes
+livenessProbe:
+  httpGet:
+    path: /api/v1/health
+    port: http
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /api/v1/health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# =====================================================
+# Tork-specific configuration
+# =====================================================
+tork:
+  # API key for Tork cloud features (optional)
+  apiKey: ""
+  # Use existing secret for API key
+  existingApiKeySecret: ""
+  existingApiKeySecretKey: "api-key"
+
+  # Server configuration
+  server:
+    host: "0.0.0.0"
+    port: 3000
+
+  # Logging
+  logLevel: "info"  # debug, info, warn, error
+  logFormat: "json"  # json, pretty
+
+  # Feature flags
+  features:
+    piiDetection: true
+    policyEngine: true
+    circuitBreaker: true
+    complianceReceipts: true
+    hitlApprovals: true
+    costControls: true
+    jailbreakDetection: true
+    memoryIntegrity: true
+
+  # PII Detection configuration
+  pii:
+    # Types to detect: ssn, credit_card, email, phone, ip_address, aws_key, api_key, jwt
+    enabledTypes:
+      - ssn
+      - credit_card
+      - email
+      - phone
+      - aws_key
+      - api_key
+      - jwt
+      - private_key
+    # Action on detection: log, block, redact
+    defaultAction: "redact"
+
+  # Policy engine configuration
+  policy:
+    # Path to policy files (ConfigMap mount)
+    configPath: "/etc/tork/policies"
+    # Default policy to apply
+    defaultPolicy: "standard"
+
+  # Circuit breaker configuration
+  circuitBreaker:
+    enabled: true
+    threshold: 5
+    timeout: 30000
+    resetTimeout: 60000
+
+  # HITL (Human-in-the-Loop) configuration
+  hitl:
+    enabled: true
+    # Approval timeout in seconds
+    timeout: 3600
+    # Webhook URL for approval notifications
+    webhookUrl: ""
+
+  # Cost controls configuration
+  costs:
+    enabled: true
+    # Default budget per API key (in USD)
+    defaultBudget: 100
+    # Alert threshold percentage
+    alertThreshold: 80
+
+# =====================================================
+# Database configuration
+# =====================================================
+database:
+  # Use external database instead of subchart
+  external: false
+  # Database type: postgresql
+  type: "postgresql"
+  host: ""
+  port: 5432
+  name: "tork"
+  user: "tork"
+  password: ""
+  # Use existing secret for database credentials
+  existingSecret: ""
+  existingSecretPasswordKey: "password"
+  # SSL mode: disable, require, verify-ca, verify-full
+  sslMode: "require"
+
+# PostgreSQL subchart configuration
+# https://github.com/bitnami/charts/tree/main/bitnami/postgresql
+postgresql:
+  enabled: true
+  auth:
+    username: tork
+    password: ""
+    database: tork
+    # Use existing secret
+    existingSecret: ""
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi
+
+# =====================================================
+# Redis configuration (for caching/sessions)
+# =====================================================
+redis:
+  enabled: false
+  # Use external Redis instead of subchart
+  external: false
+  host: ""
+  port: 6379
+  password: ""
+  existingSecret: ""
+  existingSecretPasswordKey: "password"
+  # Redis subchart configuration
+  # https://github.com/bitnami/charts/tree/main/bitnami/redis
+  auth:
+    enabled: false
+  master:
+    persistence:
+      enabled: false
+
+# =====================================================
+# Metrics and monitoring
+# =====================================================
+metrics:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+# =====================================================
+# Extra environment variables
+# =====================================================
+extraEnv: []
+  # - name: EXTRA_VAR
+  #   value: "extra-value"
+
+# Extra environment variables from secrets/configmaps
+extraEnvFrom: []
+  # - secretRef:
+  #     name: extra-secrets
+  # - configMapRef:
+  #     name: extra-config
+
+# Extra volumes
+extraVolumes: []
+
+# Extra volume mounts
+extraVolumeMounts: []

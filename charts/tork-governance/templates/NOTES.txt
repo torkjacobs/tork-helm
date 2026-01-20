@@ -1,0 +1,84 @@
+
+
+  ████████╗ ██████╗ ██████╗ ██╗  ██╗
+  ╚══██╔══╝██╔═══██╗██╔══██╗██║ ██╔╝
+     ██║   ██║   ██║██████╔╝█████╔╝
+     ██║   ██║   ██║██╔══██╗██╔═██╗
+     ██║   ╚██████╔╝██║  ██║██║  ██╗
+     ╚═╝    ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
+
+  AI Governance Platform v{{ .Chart.AppVersion }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Thank you for installing {{ .Chart.Name }}!
+
+Your release is named: {{ .Release.Name }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Get the application URL by running these commands:
+
+{{- if .Values.ingress.enabled }}
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+
+{{- else if contains "NodePort" .Values.service.type }}
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "tork-governance.fullname" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo "Tork API: http://$NODE_IP:$NODE_PORT"
+
+{{- else if contains "LoadBalancer" .Values.service.type }}
+  NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+        You can watch the status with:
+        kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "tork-governance.fullname" . }}
+
+  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "tork-governance.fullname" . }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
+  echo "Tork API: http://$SERVICE_IP:{{ .Values.service.port }}"
+
+{{- else if contains "ClusterIP" .Values.service.type }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "tork-governance.fullname" . }} 3000:{{ .Values.service.port }}
+  echo "Tork API: http://127.0.0.1:3000"
+
+{{- end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+2. Test the API:
+
+  # Health check
+  curl http://localhost:3000/api/v1/health
+
+  # Evaluate text for PII
+  curl -X POST http://localhost:3000/api/v1/evaluate \
+    -H "Content-Type: application/json" \
+    -d '{"text": "Contact me at test@example.com"}'
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+3. View logs:
+
+  kubectl logs -f deployment/{{ include "tork-governance.fullname" . }} -n {{ .Release.Namespace }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+4. Enabled features:
+
+  • PII Detection:        {{ if .Values.tork.features.piiDetection }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • Policy Engine:        {{ if .Values.tork.features.policyEngine }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • Circuit Breaker:      {{ if .Values.tork.features.circuitBreaker }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • Compliance Receipts:  {{ if .Values.tork.features.complianceReceipts }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • HITL Approvals:       {{ if .Values.tork.features.hitlApprovals }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • Cost Controls:        {{ if .Values.tork.features.costControls }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+  • Jailbreak Detection:  {{ if .Values.tork.features.jailbreakDetection }}✓ Enabled{{ else }}✗ Disabled{{ end }}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Documentation: https://tork.network/docs
+Support:       https://tork.network/support
+Dashboard:     https://tork.network/admin
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

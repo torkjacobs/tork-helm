@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tork-governance.fullname" . }}-config
+  labels:
+    {{- include "tork-governance.labels" . | nindent 4 }}
+data:
+  # Default governance policy
+  default-policy.yaml: |
+    name: default
+    description: Default Tork governance policy
+    version: "1.0"
+    rules:
+      pii:
+        enabled: {{ .Values.tork.features.piiDetection }}
+        action: {{ .Values.tork.pii.defaultAction }}
+        types:
+          {{- range .Values.tork.pii.enabledTypes }}
+          - {{ . }}
+          {{- end }}
+      content:
+        enabled: true
+        maxLength: 100000
+      rateLimit:
+        enabled: true
+        requestsPerMinute: 100
+      circuitBreaker:
+        enabled: {{ .Values.tork.circuitBreaker.enabled }}
+        threshold: {{ .Values.tork.circuitBreaker.threshold }}
+        timeout: {{ .Values.tork.circuitBreaker.timeout }}
+
+  # Standard policy (more restrictive)
+  standard-policy.yaml: |
+    name: standard
+    description: Standard governance policy with strict PII protection
+    version: "1.0"
+    rules:
+      pii:
+        enabled: true
+        action: block
+        types:
+          - ssn
+          - credit_card
+          - aws_key
+          - api_key
+          - jwt
+          - private_key
+      content:
+        enabled: true
+        maxLength: 50000
+        blockPatterns:
+          - "password"
+          - "secret"
+          - "api_key"
+      rateLimit:
+        enabled: true
+        requestsPerMinute: 60
+      circuitBreaker:
+        enabled: true
+        threshold: 3
+        timeout: 60000

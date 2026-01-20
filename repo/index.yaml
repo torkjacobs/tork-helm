@@ -1,0 +1,29 @@
+apiVersion: v1
+entries:
+  tork-governance:
+    - apiVersion: v2
+      appVersion: "1.0.0"
+      created: "2026-01-20T00:00:00Z"
+      description: AI Governance Platform - Safety layer for AI agents with PII detection, policy enforcement, and compliance logging
+      digest: ""
+      home: https://tork.network
+      icon: https://tork.network/tork-icon.png
+      keywords:
+        - ai
+        - governance
+        - security
+        - compliance
+        - llm
+        - pii
+        - safety
+      maintainers:
+        - email: support@tork.network
+          name: Tork Network
+          url: https://tork.network
+      name: tork-governance
+      sources:
+        - https://github.com/torkjacobs/tork-governance
+      urls:
+        - https://github.com/torkjacobs/tork-helm/releases/download/tork-governance-1.0.0/tork-governance-1.0.0.tgz
+      version: 1.0.0
+generated: "2026-01-20T00:00:00Z"

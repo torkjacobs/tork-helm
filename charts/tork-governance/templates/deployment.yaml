@@ -1,0 +1,161 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tork-governance.fullname" . }}
+  labels:
+    {{- include "tork-governance.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "tork-governance.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "tork-governance.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "tork-governance.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: {{ include "tork-governance.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.tork.server.port }}
+              protocol: TCP
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: PORT
+              value: {{ .Values.tork.server.port | quote }}
+            - name: HOST
+              value: {{ .Values.tork.server.host | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.tork.logLevel | quote }}
+            - name: LOG_FORMAT
+              value: {{ .Values.tork.logFormat | quote }}
+            # Database configuration
+            - name: DATABASE_HOST
+              value: {{ include "tork-governance.databaseHost" . | quote }}
+            - name: DATABASE_PORT
+              value: {{ include "tork-governance.databasePort" . | quote }}
+            - name: DATABASE_NAME
+              value: {{ include "tork-governance.databaseName" . | quote }}
+            - name: DATABASE_USER
+              value: {{ include "tork-governance.databaseUser" . | quote }}
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tork-governance.databaseSecretName" . }}
+                  key: {{ .Values.database.existingSecretPasswordKey | default "password" }}
+            - name: DATABASE_SSL_MODE
+              value: {{ .Values.database.sslMode | quote }}
+            {{- if or .Values.redis.enabled .Values.redis.external }}
+            # Redis configuration
+            - name: REDIS_HOST
+              value: {{ include "tork-governance.redisHost" . | quote }}
+            - name: REDIS_PORT
+              value: {{ .Values.redis.port | quote }}
+            {{- if or .Values.redis.password .Values.redis.existingSecret }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.redis.existingSecret | default (printf "%s-redis" (include "tork-governance.fullname" .)) }}
+                  key: {{ .Values.redis.existingSecretPasswordKey | default "password" }}
+            {{- end }}
+            {{- end }}
+            # Tork API Key (if provided)
+            {{- if or .Values.tork.apiKey .Values.tork.existingApiKeySecret }}
+            - name: TORK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "tork-governance.apiKeySecretName" . }}
+                  key: {{ .Values.tork.existingApiKeySecretKey | default "api-key" }}
+            {{- end }}
+            # Feature flags
+            - name: FEATURE_PII_DETECTION
+              value: {{ .Values.tork.features.piiDetection | quote }}
+            - name: FEATURE_POLICY_ENGINE
+              value: {{ .Values.tork.features.policyEngine | quote }}
+            - name: FEATURE_CIRCUIT_BREAKER
+              value: {{ .Values.tork.features.circuitBreaker | quote }}
+            - name: FEATURE_COMPLIANCE_RECEIPTS
+              value: {{ .Values.tork.features.complianceReceipts | quote }}
+            - name: FEATURE_HITL_APPROVALS
+              value: {{ .Values.tork.features.hitlApprovals | quote }}
+            - name: FEATURE_COST_CONTROLS
+              value: {{ .Values.tork.features.costControls | quote }}
+            - name: FEATURE_JAILBREAK_DETECTION
+              value: {{ .Values.tork.features.jailbreakDetection | quote }}
+            # Circuit breaker config
+            - name: CIRCUIT_BREAKER_THRESHOLD
+              value: {{ .Values.tork.circuitBreaker.threshold | quote }}
+            - name: CIRCUIT_BREAKER_TIMEOUT
+              value: {{ .Values.tork.circuitBreaker.timeout | quote }}
+            # PII config
+            - name: PII_DEFAULT_ACTION
+              value: {{ .Values.tork.pii.defaultAction | quote }}
+            # Cost controls
+            - name: COST_DEFAULT_BUDGET
+              value: {{ .Values.tork.costs.defaultBudget | quote }}
+            - name: COST_ALERT_THRESHOLD
+              value: {{ .Values.tork.costs.alertThreshold | quote }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/tork/policies
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "tork-governance.fullname" . }}-config
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
